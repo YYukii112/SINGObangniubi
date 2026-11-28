@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>墩墩 ~别扭黑猫的恋爱日常~</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  html, body {
+    width:100%; height:100%; overflow:hidden;
+    background:#120c18;
+    font-family:'Hiragino Mincho ProN','Yu Mincho','MS PMincho','SimSun','Songti SC','Noto Serif JP',serif;
+    -webkit-font-smoothing:antialiased;
+    user-select:none;
+  }
+
+  #bgCanvas {
+    position:fixed; inset:0;
+    display:block; width:100%; height:100%;
+    z-index:0;
+  }
+
+  /* ============ 全屏点击层 ============ */
+  #clickLayer {
+    position:fixed; inset:0;
+    z-index:3;
+    cursor:pointer;
+  }
+  #clickLayer.disabled { pointer-events:none; }
+
+  /* ============ 顶部章节标签 ============ */
+  #chapterTag {
+    position:fixed; top:16px; right:20px;
+    z-index:4;
+    padding:6px 16px;
+    font-size:13px; letter-spacing:2px;
+    color:#f5e6d0;
+    background:linear-gradient(180deg, rgba(60,38,30,.82), rgba(40,24,20,.82));
+    border:1px solid rgba(200,160,120,.5);
+    box-shadow:inset 0 1px 0 rgba(255,220,180,.25), 0 3px 10px rgba(0,0,0,.35);
+    opacity:0;
+    transition:opacity .8s;
+  }
+  #chapterTag.show { opacity:1; }
+
+  /* ============ 对话框 ============ */
+  #dialogueWrap {
+    position:fixed;
+    left:50%; bottom:26px;
+    transform:translateX(-50%);
+    width:min(92vw, 880px);
+    z-index:5;
+    opacity:0;
+    transition:opacity .4s;
+    pointer-events:none;
+  }
+  #dialogueWrap.show { opacity:1; }
+
+  #dialogueBox {
+    position:relative;
+    background:
+      repeating-linear-gradient(0deg, rgba(190,160,130,.05) 0px, rgba(190,160,130,.05) 1px, transparent 1px, transparent 4px),
+      linear-gradient(180deg, #fdf8ef 0%, #f6ead9 60%, #f0e0cb 100%);
+    border:2px solid #4a3428;
+    border-radius:3px;
+    padding:30px 34px 30px;
+    min-height:168px;
+    box-shadow:
+      inset 0 0 0 2px #fdf8ef,
+      inset 0 0 0 3px rgba(150,110,80,.35),
+      0 10px 30px rgba(0,0,0,.5),
+      0 2px 0 rgba(255,255,255,.15);
+  }
+
+  /* 对话框四角小装饰 */
+  #dialogueBox::before,
+  #dialogueBox::after {
+    content:'';
+    position:absolute;
+    width:12px; height:12px;
+    border:2px solid #8b6a4a;
+    opacity:.55;
+  }
+  #dialogueBox::before {
+    top:6px; left:6px;
+    border-right:none; border-bottom:none;
+  }
+  #dialogueBox::after {
+    bottom:6px; right:6px;
+    border-left:none; border-top:none;
+  }
+
+  /* 名字牌 */
+  #nameTag {
+    position:absolute;
+    top:-18px; left:26px;
+    min-width:96px;
+    padding:6px 22px 7px;
+    text-align:center;
+    font-size:15px;
+    font-weight:700;
+    letter-spacing:3px;
+    color:#fdf4e6;
+    background:linear-gradient(180deg, #9c4050 0%, #7a2a3a 55%, #5e1e2c 100%);
+    border:2px solid #4a3428;
+    border-radius:2px;
+    text-shadow:0 1px 2px rgba(0,0,0,.5);
+    box-shadow:
+      inset 0 1px 0 rgba(255,200,200,.3),
+      0 3px 8px rgba(0,0,0,.4);
+    white-space:nowrap;
+    transition:background .3s, color .3s;
+  }
+  #nameTag.narrator {
+    background:linear-gradient(180deg, #6a5a80 0%, #4c3f60 55%, #382c48 100%);
+    letter-spacing:4px;
+  }
+  #nameTag.player {
+    background:linear-gradient(180deg, #3a6a8c 0%, #2a5070 55%, #1e3a54 100%);
+  }
+
+  /* 对话文字 */
+  #dialogueText {
+    font-size:17.5px;
+    line-height:2.05;
+    color:#3a281c;
+    letter-spacing:.6px;
+    min-height:96px;
+    text-shadow:0 1px 0 rgba(255,255,255,.7);
+  }
+
+  /* 继续提示 */
+  #nextArrow {
+    position:absolute;
+    right:26px; bottom:12px;
+    font-size:14px;
+    color:#8b6a4a;
+    opacity:0;
+    transition:opacity .3s;
+    animation:arrowBlink 1.3s ease-in-out infinite;
+  }
+  #nextArrow.show { opacity:1; }
+  @keyframes arrowBlink {
+    0%, 100% { transform:translateY(0); opacity:1; }
+    50%      { transform:translateY(4px); opacity:.45; }
+  }
+
+  /* ============ 选项 ============ */
+  #choices {
+    position:fixed;
+    left:50%; bottom:250px;
+    transform:translateX(-50%);
+    width:min(86vw, 520px);
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    z-index:6;
+  }
+
+  .choice-btn {
+    position:relative;
+    padding:16px 26px;
+    font-family:inherit;
+    font-size:16px;
+    font-weight:700;
+    letter-spacing:1.5px;
+    color:#4a3020;
+    text-shadow:0 1px 0 rgba(255,255,255,.8);
+    background:
+      linear-gradient(180deg, #fffdf7 0%, #f8ecd8 45%, #eedcc2 100%);
+    border:2px solid #6b4c3a;
+    border-radius:2px;
+    cursor:pointer;
+    box-shadow:
+      inset 0 0 0 1px rgba(255,255,255,.9),
+      inset 0 -2px 4px rgba(150,110,70,.18),
+      0 4px 12px rgba(0,0,0,.35);
+    transition:transform .12s, box-shadow .12s, background .2s;
+    opacity:0;
+    transform:translateY(10px);
+    animation:choicePop .38s cubic-bezier(.2,1.2,.4,1) forwards;
+  }
+  @keyframes choicePop {
+    to { opacity:1; transform:translateY(0); }
+  }
+  .choice-btn::before {
+    content:'◆';
+    position:absolute;
+    left:12px; top:50%;
+    transform:translateY(-50%);
+    font-size:9px;
+    color:#b08060;
+    opacity:.7;
+  }
+  .choice-btn:hover {
+    background:linear-gradient(180deg, #fffefb 0%, #fdf4e4 45%, #f5e6d0 100%);
+    box-shadow:
+      inset 0 0 0 1px rgba(255,255,255,.9),
+      inset 0 -2px 4px rgba(150,110,70,.14),
+      0 6px 16px rgba(0,0,0,.42);
+    transform:translateY(-1px);
+  }
+  .choice-btn:active {
+    transform:translateY(1px) scale(.99);
+    box-shadow:
+      inset 0 2px 5px rgba(150,110,70,.3),
+      0 2px 6px rgba(0,0,0,.35);
+  }
+
+  /* ============ 标题界面 ============ */
+  .screen {
+    position:fixed; inset:0;
+    z-index:20;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+    background:
+      radial-gradient(ellipse at 50% 30%, rgba(180,130,160,.45), rgba(40,20,40,.92) 70%),
+      linear-gradient(180deg, #2a1a2e, #160c1a);
+    transition:opacity .6s, visibility .6s;
+  }
+  .screen.hidden {
+    opacity:0; visibility:hidden; pointer-events:none;
+  }
+
+  .panel {
+    width:100%;
+    max-width:380px;
+    background:
+      repeating-linear-gradient(0deg, rgba(180,150,120,.06) 0px, rgba(180,150,120,.06) 1px, transparent 1px, transparent 4px),
+      linear-gradient(180deg, #fdf8ef 0%, #f6ead9 60%, #eaddc6 100%);
+    border:2px solid #4a3428;
+    border-radius:3px;
+    padding:38px 30px 32px;
+    text-align:center;
+    box-shadow:
+      inset 0 0 0 2px #fdf8ef,
+      inset 0 0 0 3px rgba(150,110,80,.35),
+      0 24px 60px rgba(0,0,0,.6);
+    animation:panelIn .55s cubic-bezier(.2,1.15,.4,1);
+  }
+  @keyframes panelIn {
+    from { transform:translateY(24px) scale(.94); opacity:0; }
+    to   { transform:translateY(0) scale(1); opacity:1; }
+  }
+
+  .cat-badge {
+    display:block;
+    font-size:62px;
+    line-height:1;
+    margin-bottom:12px;
+    animation:catBob 2.8s ease-in-out infinite;
+  }
+  @keyframes catBob {
+    0%, 100% { transform:translateY(0) rotate(-3deg); }
+    50%      { transform:translateY(-8px) rotate(3deg); }
+  }
+
+  .game-title {
+    font-size:29px;
+    font-weight:900;
+    letter-spacing:3px;
+    color:#5e2a3a;
+    text-shadow:
+      0 1px 0 #fff,
+      0 2px 3px rgba(120,60,80,.25);
+    margin-bottom:8px;
+  }
+  .game-sub {
+    font-size:12px;
+    letter-spacing:5px;
+    color:#a08a72;
+    margin-bottom:28px;
+    font-weight:600;
+  }
+
+  .deco-line {
+    width:70%;
+    height:1px;
+    margin:0 auto 24px;
+    background:linear-gradient(90deg, transparent, #b09070, transparent);
+    position:relative;
+  }
+  .deco-line::after {
+    content:'❖';
+    position:absolute;
+    left:50%; top:50%;
+    transform:translate(-50%,-50%);
+    font-size:10px;
+    color:#b09070;
+    background:#f7ecdd;
+    padding:0 6px;
+  }
+
+  input[type=text] {
+    width:100%;
+    padding:14px 18px;
+    font-family:inherit;
+    font-size:16px;
+    letter-spacing:2px;
+    text-align:center;
+    color:#3a281c;
+    background:#fdfaf3;
+    border:2px solid #b09070;
+    border-radius:2px;
+    outline:none;
+    transition:.2s;
+    margin-bottom:16px;
+    box-shadow:inset 0 1px 3px rgba(120,90,60,.12);
+  }
+  input[type=text]:focus {
+    border-color:#8b3a4a;
+    background:#fffdf8;
+    box-shadow:inset 0 1px 3px rgba(120,90,60,.1), 0 0 0 3px rgba(139,58,74,.12);
+  }
+  input[type=text]::placeholder {
+    color:#c0aa90;
+    letter-spacing:1px;
+  }
+
+  button.primary {
+    width:100%;
+    padding:15px;
+    font-family:inherit;
+    font-size:16px;
+    font-weight:800;
+    letter-spacing:5px;
+    color:#fdf4e6;
+    text-shadow:0 1px 2px rgba(0,0,0,.4);
+    background:linear-gradient(180deg, #9c4050 0%, #7a2a3a 55%, #5e1e2c 100%);
+    border:2px solid #4a3428;
+    border-radius:2px;
+    cursor:pointer;
+    box-shadow:
+      inset 0 1px 0 rgba(255,200,200,.3),
+      0 5px 14px rgba(0,0,0,.4);
+    transition:transform .12s, box-shadow .12s, filter .2s;
+  }
+  button.primary:hover { filter:brightness(1.08); }
+  button.primary:active {
+    transform:translateY(2px);
+    box-shadow:
+      inset 0 2px 5px rgba(0,0,0,.3),
+      0 2px 6px rgba(0,0,0,.35);
+  }
+
+  .tip {
+    margin-top:18px;
+    font-size:11.5px;
+    letter-spacing:1px;
+    color:#a08a72;
+    line-height:1.9;
+  }
+
+  /* 结局 */
+  .end-label {
+    font-size:12px;
+    letter-spacing:6px;
+    color:#a08a72;
+    margin-bottom:12px;
+  }
+  .end-title {
+    font-size:22px;
+    font-weight:900;
+    letter-spacing:2px;
+    color:#5e2a3a;
+    text-shadow:0 1px 0 #fff;
+    margin-bottom:6px;
+  }
+  .end-name {
+    font-size:13px;
+    letter-spacing:2px;
+    color:#8a7058;
+    margin-bottom:20px;
+  }
+  .end-desc {
+    font-size:14px;
+    line-height:2.1;
+    color:#5a4430;
+    margin-bottom:26px;
+    padding:0 4px;
+  }
+  .end-desc .aff-line {
+    display:block;
+    font-size:12px;
+    letter-spacing:2px;
+    color:#a08060;
+    margin-bottom:12px;
+  }
+
+  @media (max-width: 480px) {
+    #dialogueBox { padding:26px 22px 24px; min-height:150px; }
+    #dialogueText { font-size:16px; line-height:1.95; min-height:84px; }
+    #nameTag { font-size:13.5px; padding:5px 16px 6px; left:18px; }
+    #choices { bottom:230px; }
+    .choice-btn { font-size:14.5px; padding:14px 20px; letter-spacing:1px; }
+    .game-title { font-size:25px; letter-spacing:2px; }
+    #chapterTag { font-size:11.5px; padding:5px 12px; top:12px; right:14px; }
+  }
+
+  @media (max-height: 640px) {
+    #dialogueBox { min-height:126px; padding:22px 22px 20px; }
+    #dialogueText { font-size:15px; min-height:64px; line-height:1.85; }
+    #choices { bottom:196px; gap:10px; }
+    .choice-btn { padding:11px 20px; font-size:14px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+
+<!-- 点击推进层 -->
+<div id="clickLayer"></div>
+
+<!-- 章节标签 -->
+<div id="chapterTag">第一章 · 雨</div>
+
+<!-- 对话框 -->
+<div id="dialogueWrap">
+  <div id="dialogueBox">
+    <div id="nameTag">旁白</div>
+    <div id="dialogueText"></div>
+    <div id="nextArrow">▼</div>
+  </div>
+</div>
+
+<!-- 选项区 -->
+<div id="choices"></div>
+
+<!-- 标题界面 -->
+<div id="titleScreen" class="screen">
+  <div class="panel">
+    <span class="cat-badge">🐈‍⬛</span>
+    <div class="game-title">墩　墩</div>
+    <div class="game-sub">别 扭 黑 猫 的 恋 爱 日 常</div>
+    <div class="deco-line"></div>
+    <input id="nameInput" type="text" maxlength="8" placeholder="请输入你的名字" autocomplete="off">
+    <button class="primary" id="startBtn">开　始</button>
+    <div class="tip">点击画面推进剧情<br>你的选择将改变结局</div>
+  </div>
+</div>
+
+<!-- 结局界面 -->
+<div id="endScreen" class="screen hidden">
+  <div class="panel">
+    <span class="cat-badge" style="animation:none;">🐈‍⬛</span>
+    <div class="end-label">— 物 语 终 —</div>
+    <div class="end-title" id="endTitle"></div>
+    <div class="end-name" id="endName"></div>
+    <div class="end-desc" id="endDesc"></div>
+    <button class="primary" id="restartBtn">再 来 一 次</button>
+  </div>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+/* ============================================================
+   基础引用
+   ============================================================ */
+const canvas = document.getElementById('bgCanvas');
+const ctx    = canvas.getContext('2d');
+const $      = id => document.getElementById(id);
+
+let W = 0, H = 0, DPR = 1;
+
+/* ============================================================
+   游戏状态
+   ============================================================ */
+const state = {
+  started  : false,
+  index    : 0,
+  affection: 0,
+  playerName: '你',
+  scene    : 'rain',   // rain | room | night | sunset
+  emo      : 'normal', // normal | angry | shy | surprised | happy | sad
+  typing   : false,
+  fullText : '',
+  charIdx  : 0,
+  waiting  : false,    // 选项等待中
+  flash    : 0,        // 场景切换白闪
+  time     : 0,
+  chapter  : '第一章 · 雨'
+};
+
+const MAX_AFF = 8;
+
+/* ============================================================
+   剧本
+   ============================================================ */
+const script = [
+
+/* ================= 第一章 · 雨 ================= */
+{ ch:'第一章 · 雨', scene:'rain', emo:'normal', sp:'旁白', t:'六月的雨，来得毫无征兆。' },
+{ scene:'rain', emo:'normal', sp:'旁白', t:'你抱着书包，缩在路边的屋檐下。' },
+{ scene:'rain', emo:'normal', sp:'旁白', t:'雨声很大，把整座城市都泡软了。' },
+{ scene:'rain', emo:'normal', sp:'旁白', t:'忽然——' },
+{ scene:'rain', emo:'normal', sp:'旁白', t:'「……喵。」' },
+{ scene:'rain', emo:'normal', sp:'旁白', t:'声音很轻，却清清楚楚地钻进了耳朵。' },
+{ scene:'rain', emo:'normal', sp:'旁白', t:'你循着声音找过去，看见路边有一个被雨淋透的纸箱。' },
+{ scene:'rain', emo:'surprised', sp:'旁白', t:'掀开盖子——' },
+{ scene:'rain', emo:'surprised', sp:'旁白', t:'一只圆滚滚的黑猫蜷在里面，正用琥珀色的眼睛瞪着你。' },
+{ scene:'rain', emo:'angry', sp:'墩墩', t:'……看什么看。' },
+{ scene:'rain', emo:'angry', sp:'墩墩', t:'没见过淋湿的猫吗？' },
+{ scene:'rain', emo:'surprised', sp:'你', t:'（……猫、猫会说话？！）' },
+{ scene:'rain', emo:'shy', sp:'墩墩', t:'哼。别一副见了鬼的样子。' },
+{ scene:'rain', emo:'shy', sp:'墩墩', t:'本大爷可是——' },
+{ scene:'rain', emo:'surprised', sp:'墩墩', t:'……啊嚏！' },
+{ scene:'rain', emo:'shy', sp:'旁白', t:'气势瞬间垮掉。它抖了抖湿透的毛，缩得更小了。' },
+
+{ type:'choice', prompt:'你要怎么做？', options:[
+  { text:'把伞移到纸箱上方',       aff:2, goto:'A1' },
+  { text:'脱下外套裹住它',         aff:2, goto:'A2' },
+  { text:'忍不住笑出了声',         aff:1, goto:'A3' }
+]},
+
+{ id:'A1', scene:'rain', emo:'surprised', sp:'墩墩', t:'……喂。' },
+{ scene:'rain', emo:'shy', sp:'墩墩', t:'你自己不也淋着吗。' },
+{ scene:'rain', emo:'shy', sp:'墩墩', t:'……笨蛋。' },
+{ scene:'rain', emo:'normal', sp:'旁白', t:'嘴上这么说，它却悄悄往伞下挪了挪。', goto:'JOIN1' },
+
+{ id:'A2', scene:'rain', emo:'surprised', sp:'墩墩', t:'喂、喂！你干什么！' },
+{ scene:'rain', emo:'shy', sp:'墩墩', t:'……衣服会湿掉的，笨蛋。' },
+{ scene:'rain', emo:'normal', sp:'你', t:'没关系。' },
+{ scene:'rain', emo:'shy', sp:'旁白', t:'它把脸埋进外套里，只露出一对轻轻抖动的耳朵。', goto:'JOIN1' },
+
+{ id:'A3', scene:'rain', emo:'angry', sp:'墩墩', t:'笑什么笑！本大爷可是——啊嚏！' },
+{ scene:'rain', emo:'shy', sp:'旁白', t:'这下彻底没气势了。' },
+{ scene:'rain', emo:'shy', sp:'墩墩', t:'……不许笑。' },
+{ scene:'rain', emo:'shy', sp:'墩墩', t:'……带我回去。就、就这一次。', goto:'JOIN1' },
+
+{ id:'JOIN1', scene:'rain', emo:'normal', sp:'旁白', t:'你把纸箱抱了起来。' },
+{ scene:'rain', emo:'normal', sp:'旁白', t:'它出奇地沉。' },
+{ scene:'rain', emo:'angry', sp:'墩墩', t:'喂！别用抱西瓜的姿势抱本大爷！' },
+
+/* ================= 第二章 · 同居 ================= */
+{ ch:'第二章 · 同居', scene:'room', emo:'normal', sp:'旁白', t:'回到家，你用毛巾给它擦干了毛。' },
+{ scene:'room', emo:'normal', sp:'旁白', t:'黑猫抖了抖蓬松的毛，一副大爷样地蹲在了桌上。' },
+{ scene:'room', emo:'normal', sp:'墩墩', t:'嗯。勉强能住。' },
+{ scene:'room', emo:'normal', sp:'你', t:'……这里是我家。' },
+{ scene:'room', emo:'normal', sp:'墩墩', t:'从今天起，本大爷叫「墩墩」。' },
+{ scene:'room', emo:'normal', sp:'墩墩', t:'记住了，人类。' },
+{ scene:'room', emo:'normal', sp:'旁白', t:'（……它好像完全没打算征求我的意见。）' },
+
+{ type:'choice', prompt:'你要先做什么？', options:[
+  { text:'拿毛巾再帮它擦擦',       aff:2, goto:'B1' },
+  { text:'去厨房找点吃的',         aff:1, goto:'B2' },
+  { text:'问它为什么会说话',       aff:2, goto:'B3' }
+]},
+
+{ id:'B1', scene:'room', emo:'surprised', sp:'墩墩', t:'本、本大爷自己会擦！' },
+{ scene:'room', emo:'shy', sp:'旁白', t:'嘴上这么说，它却乖乖低下了头。' },
+{ scene:'room', emo:'shy', sp:'墩墩', t:'……手法，还算可以。', goto:'JOIN2' },
+
+{ id:'B2', scene:'room', emo:'happy', sp:'墩墩', t:'！这是……金枪鱼？' },
+{ scene:'room', emo:'normal', sp:'旁白', t:'尾巴竖得笔直，在桌上转了两圈，才矜持地走过来。' },
+{ scene:'room', emo:'shy', sp:'墩墩', t:'本大爷……只是刚好有点饿了而已。', goto:'JOIN2' },
+
+{ id:'B3', scene:'room', emo:'normal', sp:'墩墩', t:'为什么？' },
+{ scene:'room', emo:'shy', sp:'墩墩', t:'……因为在等一个人。' },
+{ scene:'room', emo:'normal', sp:'你', t:'等谁？' },
+{ scene:'room', emo:'shy', sp:'墩墩', t:'不告诉你。' },
+{ scene:'room', emo:'shy', sp:'墩墩', t:'……哼。', goto:'JOIN2' },
+
+{ id:'JOIN2', scene:'room', emo:'normal', sp:'旁白', t:'窗外，雨渐渐小了。' },
+
+/* ================= 第三章 · 夜 ================= */
+{ ch:'第三章 · 夜', scene:'night', emo:'normal', sp:'旁白', t:'深夜。你被一阵突如其来的重量压醒了。' },
+{ scene:'night', emo:'normal', sp:'旁白', t:'墩墩正端端正正地坐在你的胸口上，居高临下地看着你。' },
+{ scene:'night', emo:'normal', sp:'墩墩', t:'喂。人类。' },
+{ scene:'night', emo:'normal', sp:'墩墩', t:'……你睡着了吗？' },
+
+{ type:'choice', prompt:'你要怎么回应？', options:[
+  { text:'装作睡着了',             aff:0, goto:'C1' },
+  { text:'伸手摸摸它的头',         aff:2, goto:'C2' },
+  { text:'「你是不是睡不着？」',   aff:2, goto:'C3' }
+]},
+
+{ id:'C1', scene:'night', emo:'sad', sp:'墩墩', t:'……' },
+{ scene:'night', emo:'sad', sp:'墩墩', t:'骗子。心跳跳得这么快。' },
+{ scene:'night', emo:'sad', sp:'旁白', t:'它轻轻叹了口气，从你身上跳了下去。', goto:'JOIN3' },
+
+{ id:'C2', scene:'night', emo:'surprised', sp:'墩墩', t:'！' },
+{ scene:'night', emo:'shy', sp:'旁白', t:'它僵了一下，然后整个身子软下来，趴在了你的手边。' },
+{ scene:'night', emo:'shy', sp:'墩墩', t:'……再来。', goto:'JOIN3' },
+
+{ id:'C3', scene:'night', emo:'shy', sp:'墩墩', t:'才、才没有。' },
+{ scene:'night', emo:'shy', sp:'墩墩', t:'只是……一个人待着，稍微有点无聊而已。' },
+{ scene:'night', emo:'normal', sp:'你', t:'那我陪你。' },
+{ scene:'night', emo:'shy', sp:'墩墩', t:'……嗯。', goto:'JOIN3' },
+
+{ id:'JOIN3', scene:'night', emo:'normal', sp:'旁白', t:'那一晚，它一直蜷在你的枕边，没有离开。' },
+
+/* ================= 第四章 · 心意 ================= */
+{ ch:'第四章 · 心意', scene:'room', emo:'normal', sp:'旁白', t:'几天后的午后。' },
+{ scene:'room', emo:'normal', sp:'旁白', t:'墩墩最近变得很奇怪——总是跟着你，却又一副嫌弃的样子。' },
+{ scene:'room', emo:'angry', sp:'墩墩', t:'别误会。' },
+{ scene:'room', emo:'angry', sp:'墩墩', t:'本大爷只是……刚好路过而已。' },
+{ scene:'room', emo:'normal', sp:'你', t:'路过到我房间？' },
+{ scene:'room', emo:'angry', sp:'墩墩', t:'吵死了！' },
+
+{ type:'choice', prompt:'你要说些什么？', options:[
+  { text:'「墩墩，你是不是喜欢我？」', aff:2, goto:'D1' },
+  { text:'什么都没说，摸了摸它的头',   aff:1, goto:'D2' },
+  { text:'假装没听见，继续看书',       aff:0, goto:'D3' }
+]},
+
+{ id:'D1', scene:'room', emo:'surprised', sp:'墩墩', t:'哈？！' },
+{ scene:'room', emo:'angry', sp:'墩墩', t:'胡、胡说什么！' },
+{ scene:'room', emo:'angry', sp:'旁白', t:'它的毛全炸开了，像一颗受惊的毛球。' },
+{ scene:'room', emo:'shy', sp:'墩墩', t:'……本大爷才不会喜欢人类。' },
+{ scene:'room', emo:'shy', sp:'墩墩', t:'……才不会。', goto:'JOIN4' },
+
+{ id:'D2', scene:'room', emo:'shy', sp:'旁白', t:'你伸手，轻轻摸了摸它的头。' },
+{ scene:'room', emo:'shy', sp:'墩墩', t:'……' },
+{ scene:'room', emo:'shy', sp:'墩墩', t:'……随便你摸吧。' },
+{ scene:'room', emo:'shy', sp:'旁白', t:'声音小得几乎听不见。', goto:'JOIN4' },
+
+{ id:'D3', scene:'room', emo:'sad', sp:'墩墩', t:'……' },
+{ scene:'room', emo:'angry', sp:'墩墩', t:'哼。本大爷先走了。' },
+{ scene:'room', emo:'sad', sp:'旁白', t:'它跳下桌子，尾巴垂着。', goto:'JOIN4' },
+
+{ id:'JOIN4', scene:'room', emo:'normal', sp:'旁白', t:'那天的阳光很好，好得让人有点想哭。' },
+
+/* ================= 第五章 · 告白 ================= */
+{ ch:'第五章 · 告白', scene:'sunset', emo:'normal', sp:'旁白', t:'夕阳把整间屋子都染成了橘子汽水的颜色。' },
+{ scene:'sunset', emo:'normal', sp:'墩墩', t:'喂。人类。' },
+{ scene:'sunset', emo:'normal', sp:'墩墩', t:'……我有话说。' },
+{ scene:'sunset', emo:'shy', sp:'墩墩', t:'本大爷，一直在等一个人。' },
+{ scene:'sunset', emo:'shy', sp:'墩墩', t:'从很久以前开始。' },
+{ scene:'sunset', emo:'shy', sp:'墩墩', t:'……等到了。' },
+{ scene:'sunset', emo:'shy', sp:'墩墩', t:'就是你，笨蛋。' },
+
+{ type:'ending' },
+
+/* ================= 结局 · 高好感 ================= */
+{ id:'END_HIGH', scene:'sunset', emo:'shy', sp:'旁白', t:'你还没来得及回答，它已经一头扎进了你的怀里。' },
+{ scene:'sunset', emo:'shy', sp:'墩墩', t:'……不许笑。' },
+{ scene:'sunset', emo:'shy', sp:'墩墩', t:'本大爷可是鼓起了很大勇气才说出来的。' },
+{ scene:'sunset', emo:'normal', sp:'你', t:'我也在等你。' },
+{ scene:'sunset', emo:'normal', sp:'你', t:'从那个下雨天开始。' },
+{ scene:'sunset', emo:'surprised', sp:'墩墩', t:'……！' },
+{ scene:'sunset', emo:'happy', sp:'旁白', t:'它把脸埋得更深了，尾巴却诚实地摇成了螺旋桨。' },
+{ scene:'sunset', emo:'happy', sp:'墩墩', t:'……本大爷，以后就归你管了。' },
+{ scene:'sunset', emo:'happy', sp:'旁白', t:'那个纸箱，再也不会淋雨了。', end:'high' },
+
+/* ================= 结局 · 中好感 ================= */
+{ id:'END_MID', scene:'sunset', emo:'shy', sp:'旁白', t:'你愣了一下，然后弯起眼睛笑了。' },
+{ scene:'sunset', emo:'angry', sp:'墩墩', t:'笑什么啊！' },
+{ scene:'sunset', emo:'normal', sp:'你', t:'没什么。只是觉得，你其实很可爱。' },
+{ scene:'sunset', emo:'shy', sp:'墩墩', t:'可、可爱是什么啊！' },
+{ scene:'sunset', emo:'shy', sp:'墩墩', t:'……再说一遍。' },
+{ scene:'sunset', emo:'normal', sp:'旁白', t:'夕阳落下去了。你们的故事，才刚刚开始。', end:'mid' },
+
+/* ================= 结局 · 低好感 ================= */
+{ id:'END_LOW', scene:'sunset', emo:'sad', sp:'旁白', t:'你沉默了一会儿，不知道该怎么回答。' },
+{ scene:'sunset', emo:'sad', sp:'墩墩', t:'……啊，是这样啊。' },
+{ scene:'sunset', emo:'sad', sp:'墩墩', t:'没关系。本大爷也不是非要一个答案。' },
+{ scene:'sunset', emo:'normal', sp:'墩墩', t:'只要还能蹲在你肩膀上，就够了。' },
+{ scene:'sunset', emo:'sad', sp:'旁白', t:'它跳到窗台上，背对着你，尾巴垂了下去。' },
+{ scene:'sunset', emo:'sad', sp:'旁白', t:'窗外的雨，好像又要下起来了。', end:'low' }
+
+];
+
+/* ============================================================
+   跳到指定标签
+   ============================================================ */
+function goToLabel(id) {
+  const i = script.findIndex(n => n.id === id);
+  state.index = i >= 0 ? i : script.length;
+}
+
+/* ============================================================
+   画布尺寸
+   ============================================================ */
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width  = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  canvas.style.width  = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  initScenery();
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 150));
+
+/* ============================================================
+   场景粒子
+   ============================================================ */
+let rainDrops = [], stars = [], motes = [];
+
+function initScenery() {
+  rainDrops = [];
+  for (let i = 0; i < 140; i++) {
+    rainDrops.push({
+      x: Math.random(),
+      y: Math.random(),
+      len: 0.035 + Math.random() * 0.06,
+      sp: 0.85 + Math.random() * 1.1
+    });
+  }
+
+  stars = [];
+  for (let i = 0; i < 100; i++) {
+    stars.push({
+      x: Math.random(),
+      y: Math.random() * 0.7,
+      r: 0.5 + Math.random() * 1.6,
+      p: Math.random() * Math.PI * 2
+    });
+  }
+
+  motes = [];
+  for (let i = 0; i < 34; i++) {
+    motes.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: 1.5 + Math.random() * 3.5,
+      vy: 8 + Math.random() * 18,
+      vx: -6 + Math.random() * 12,
+      a: 0.18 + Math.random() * 0.42,
+      hue: Math.random()
+    });
+  }
+}
+
+/* ============================================================
+   背景绘制
+   ============================================================ */
+function drawBackground(t) {
+  const s = state.scene;
+
+  if (s === 'rain') {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0,   '#1a1a30');
+    g.addColorStop(0.45,'#262440');
+    g.addColorStop(1,   '#3a3352');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // 远处路灯
+    const lx = W * 0.18, ly = H * 0.30;
+    const lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, W * 0.42);
+    lg.addColorStop(0, 'rgba(255,210,150,0.20)');
+    lg.addColorStop(0.4, 'rgba(255,190,140,0.07)');
+    lg.addColorStop(1, 'rgba(255,190,140,0)');
+    ctx.fillStyle = lg;
+    ctx.fillRect(0, 0, W, H);
+
+    // 地面反光
+    const gg = ctx.createLinearGradient(0, H * 0.72, 0, H);
+    gg.addColorStop(0, 'rgba(140,150,210,0)');
+    gg.addColorStop(1, 'rgba(140,150,210,0.14)');
+    ctx.fillStyle = gg;
+    ctx.fillRect(0, H * 0.72, W, H * 0.28);
+
+    drawRain(t);
+  }
+  else if (s === 'room') {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0,   '#fdf2e4');
+    g.addColorStop(0.5, '#f6e3d0');
+    g.addColorStop(1,   '#e8cdba');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // 窗户
+    const wx = W * 0.66, wy = H * 0.09, ww = W * 0.27, wh = H * 0.36;
+    const wg = ctx.createLinearGradient(wx, wy, wx, wy + wh);
+    wg.addColorStop(0, 'rgba(255,252,230,0.95)');
+    wg.addColorStop(1, 'rgba(255,232,200,0.7)');
+    ctx.fillStyle = wg;
+    ctx.fillRect(wx, wy, ww, wh);
+
+    ctx.strokeStyle = 'rgba(170,140,110,0.6)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(wx, wy, ww, wh);
+    ctx.beginPath();
+    ctx.moveTo(wx + ww / 2, wy);       ctx.lineTo(wx + ww / 2, wy + wh);
+    ctx.moveTo(wx, wy + wh / 2);       ctx.lineTo(wx + ww, wy + wh / 2);
+    ctx.stroke();
+
+    // 地板光斑
+    const fg = ctx.createRadialGradient(wx + ww / 2, H * 0.78, 0, wx + ww / 2, H * 0.78, W * 0.45);
+    fg.addColorStop(0, 'rgba(255,240,200,0.34)');
+    fg.addColorStop(1, 'rgba(255,240,200,0)');
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, 0, W, H);
+  }
+  else if (s === 'night') {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0,   '#0e0c24');
+    g.addColorStop(0.5, '#1b1738');
+    g.addColorStop(1,   '#2b2246');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // 星空
+    for (const st of stars) {
+      const a = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 1.6 + st.p));
+      ctx.fillStyle = 'rgba(225,230,255,' + (a * 0.9) + ')';
+      ctx.beginPath();
+      ctx.arc(st.x * W, st.y * H, st.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 月亮
+    const mx = W * 0.76, my = H * 0.15, mr = Math.min(W, H) * 0.07;
+    const mg = ctx.createRadialGradient(mx, my, 0, mx, my, mr * 3.6);
+    mg.addColorStop(0, 'rgba(255,250,222,0.5)');
+    mg.addColorStop(1, 'rgba(255,250,222,0)');
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.arc(mx, my, mr * 3.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fff8dc';
+    ctx.beginPath();
+    ctx.arc(mx, my, mr, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 月光洒地
+    const mf = ctx.createLinearGradient(0, H * 0.65, 0, H);
+    mf.addColorStop(0, 'rgba(180,190,255,0)');
+    mf.addColorStop(1, 'rgba(180,190,255,0.1)');
+    ctx.fillStyle = mf;
+    ctx.fillRect(0, H * 0.65, W, H * 0.35);
+  }
+  else if (s === 'sunset') {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0,   '#ffc794');
+    g.addColorStop(0.34,'#ff9fae');
+    g.addColorStop(0.68,'#c47cc4');
+    g.addColorStop(1,   '#6f4d9e');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // 太阳
+    const sx = W * 0.7, sy = H * 0.42, sr = Math.min(W, H) * 0.08;
+    const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr * 4.6);
+    sg.addColorStop(0,   'rgba(255,244,196,0.92)');
+    sg.addColorStop(0.35,'rgba(255,206,150,0.42)');
+    sg.addColorStop(1,   'rgba(255,180,140,0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr * 4.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fff4ce';
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 云带
+    ctx.fillStyle = 'rgba(255,222,228,0.28)';
+    for (let i = 0; i < 4; i++) {
+      const cy = H * (0.15 + i * 0.085);
+      const cw = W * (0.5 + (i % 3) * 0.17);
+      const cx = W * ((i % 2) * 0.28 + 0.1) + Math.sin(t * 0.22 + i) * 12;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, cw * 0.5, H * 0.021, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function drawRain(t) {
+  ctx.strokeStyle = 'rgba(178,200,255,0.36)';
+  ctx.lineWidth = 1.3;
+  ctx.lineCap = 'round';
+  for (const d of rainDrops) {
+    const y = ((d.y + t * d.sp * 0.42) % 1.25) - 0.12;
+    const px = d.x * W;
+    const py = y * H;
+    const len = d.len * H;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px - len * 0.2, py + len);
+    ctx.stroke();
+  }
+}
+
+function drawMotes(t, dt) {
+  const isDark = state.scene === 'rain' || state.scene === 'night';
+
+  for (const m of motes) {
+    m.x += m.vx * dt;
+    m.y += m.vy * dt;
+
+    if (m.y > H + 20) { m.y = -20; m.x = Math.random() * W; }
+    if (m.x < -20)    m.x = W + 20;
+    if (m.x > W + 20) m.x = -20;
+
+    if (isDark) {
+      ctx.fillStyle = 'rgba(210,220,255,' + (m.a * 0.4) + ')';
+    } else {
+      ctx.fillStyle = 'rgba(255,' + Math.round(200 + m.hue * 45) + ',210,' + (m.a * 0.6) + ')';
+    }
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.r * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/* ============================================================
+   黑猫绘制
+   ============================================================ */
+function drawCat(cx, cy, scale, emo, t) {
+  // 地面阴影
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  ctx.beginPath();
+  ctx.ellipse(0, 8, 30, 9, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(15,8,20,0.22)';
+  ctx.fill();
+  ctx.restore();
+
+  // 本体（带轻微呼吸浮动）
+  ctx.save();
+  ctx.translate(cx, cy + Math.sin(t * 1.5) * 2.4);
+  ctx.scale(scale, scale);
+  drawCatBody(emo, t);
+  ctx.restore();
+}
+
+function drawCatBody(emo, t) {
+  const FUR   = '#1b1b26';
+  const FUR_D = '#12121e';
+
+  /* ---- 尾巴 ---- */
+  const wag = Math.sin(t * 2.1) * 5;
+  ctx.beginPath();
+  ctx.moveTo(15, -20);
+  ctx.quadraticCurveTo(46, -26 + wag * 0.3, 40, -60 + wag);
+  ctx.lineWidth = 11;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = FUR_D;
+  ctx.stroke();
+
+  // 尾巴尖（白色）
+  ctx.beginPath();
+  ctx.moveTo(41, -54 + wag);
+  ctx.quadraticCurveTo(42, -62 + wag, 40, -60 + wag);
+  ctx.lineWidth = 11;
+  ctx.strokeStyle = '#f0f0f7';
+  ctx.stroke();
+
+  /* ---- 身体 ---- */
+  ctx.beginPath();
+  ctx.ellipse(0, -25, 25, 23, 0, 0, Math.PI * 2);
+  ctx.fillStyle = FUR;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.ellipse(-7, -30, 11, 12, -0.15, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  ctx.fill();
+
+  /* ---- 前爪 ---- */
+  ctx.fillStyle = FUR_D;
+  ctx.beginPath(); ctx.ellipse(-12, -6, 8.5, 6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse( 12, -6, 8.5, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.beginPath(); ctx.ellipse(-12, -8, 5, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse( 12, -8, 5, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+
+  /* ---- 耳朵 ---- */
+  ctx.fillStyle = FUR;
+  ctx.beginPath();
+  ctx.moveTo(-17,-58); ctx.lineTo(-11,-82); ctx.lineTo(2,-66);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo( 17,-58); ctx.lineTo( 11,-82); ctx.lineTo(-2,-66);
+  ctx.closePath(); ctx.fill();
+
+  ctx.fillStyle = '#c9809a';
+  ctx.beginPath();
+  ctx.moveTo(-14,-60); ctx.lineTo(-11,-76); ctx.lineTo(-3,-65);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo( 14,-60); ctx.lineTo( 11,-76); ctx.lineTo( 3,-65);
+  ctx.closePath(); ctx.fill();
+
+  /* ---- 头 ---- */
+  ctx.beginPath();
+  ctx.arc(0, -55, 19, 0, Math.PI * 2);
+  ctx.fillStyle = FUR;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(-6, -63, 8, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  ctx.fill();
+
+  /* ---- 眼睛 ---- */
+  drawEyes(emo);
+
+  /* ---- 腮红 ---- */
+  if (emo === 'shy' || emo === 'happy') {
+    ctx.fillStyle = 'rgba(255,125,165,0.4)';
+    ctx.beginPath(); ctx.ellipse(-13.5, -48, 6.2, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse( 13.5, -48, 6.2, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  /* ---- 鼻子 ---- */
+  ctx.fillStyle = '#e589a6';
+  ctx.beginPath();
+  ctx.moveTo(0, -47.5);
+  ctx.lineTo(-3.2, -44.5);
+  ctx.lineTo(3.2, -44.5);
+  ctx.closePath();
+  ctx.fill();
+
+  /* ---- 嘴 ---- */
+  ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+  ctx.lineWidth = 1.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  if (emo === 'happy') {
+    ctx.moveTo(-5, -43);
+    ctx.quadraticCurveTo(0, -39, 5, -43);
+  } else if (emo === 'sad') {
+    ctx.moveTo(-5, -41.5);
+    ctx.quadraticCurveTo(0, -44, 5, -41.5);
+  } else if (emo === 'angry') {
+    ctx.moveTo(-5, -43.5);
+    ctx.quadraticCurveTo(-1, -41, 0, -43.5);
+    ctx.quadraticCurveTo(1, -41, 5, -43.5);
+  } else {
+    ctx.moveTo(0, -44.5);
+    ctx.quadraticCurveTo(-3, -41, -6, -43);
+    ctx.moveTo(0, -44.5);
+    ctx.quadraticCurveTo(3, -41, 6, -43);
+  }
+  ctx.stroke();
+
+  /* ---- 胡须 ---- */
+  ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-9, -46); ctx.lineTo(-24, -49.5);
+  ctx.moveTo(-9, -43); ctx.lineTo(-24, -40.5);
+  ctx.moveTo( 9, -46); ctx.lineTo( 24, -49.5);
+  ctx.moveTo( 9, -43); ctx.lineTo( 24, -40.5);
+  ctx.stroke();
+}
+
+function drawEyes(emo) {
+  const L = -7.5, R = 7.5, Y = -57;
+
+  if (emo === 'happy') {
+    ctx.strokeStyle = '#ffd94a';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(L, Y + 1, 5, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+    ctx.beginPath(); ctx.arc(R, Y + 1, 5, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+    return;
+  }
+
+  if (emo === 'shy') {
+    ctx.fillStyle = '#ffd94a';
+    ctx.beginPath(); ctx.ellipse(L, Y, 5.5, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(R, Y, 5.5, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#101018';
+    ctx.beginPath(); ctx.ellipse(L, Y + 0.4, 2, 2.9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(R, Y + 0.4, 2, 2.9, 0, 0, Math.PI * 2); ctx.fill();
+    return;
+  }
+
+  if (emo === 'surprised') {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(L, Y, 6.6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(R, Y, 6.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#101018';
+    ctx.beginPath(); ctx.arc(L, Y, 2.9, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(R, Y, 2.9, 0, Math.PI * 2); ctx.fill();
+    return;
+  }
+
+  if (emo === 'sad') {
+    ctx.fillStyle = '#ffd94a';
+    ctx.beginPath(); ctx.ellipse(L, Y, 5, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(R, Y, 5, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#101018';
+    ctx.beginPath(); ctx.ellipse(L, Y + 1.6, 2, 4.4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(R, Y + 1.6, 2, 4.4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(L - 1.4, Y - 1.4, 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(R - 1.4, Y - 1.4, 1.5, 0, Math.PI * 2); ctx.fill();
+    return;
+  }
+
+  if (emo === 'angry') {
+    // 眉毛
+    ctx.strokeStyle = '#0d0d16';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(L - 5.5, Y - 8.5); ctx.lineTo(L + 4.5, Y - 5);
+    ctx.moveTo(R + 5.5, Y - 8.5); ctx.lineTo(R - 4.5, Y - 5);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffd94a';
+    ctx.beginPath(); ctx.ellipse(L, Y, 5, 5.4, 0.26, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(R, Y, 5, 5.4, -0.26, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#101018';
+    ctx.beginPath(); ctx.ellipse(L, Y, 1.8, 5, 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(R, Y, 1.8, 5, -0.2, 0, Math.PI * 2); ctx.fill();
+    return;
+  }
+
+  // normal
+  ctx.fillStyle = '#ffd94a';
+  ctx.beginPath(); ctx.ellipse(L, Y, 5.2, 6.4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(R, Y, 5.2, 6.4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#101018';
+  ctx.beginPath(); ctx.ellipse(L, Y, 2.1, 5.4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(R, Y, 2.1, 5.4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(L - 1.6, Y - 2.4, 1.7, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(R - 1.6, Y - 2.4, 1.7, 0, Math.PI * 2); ctx.fill();
+}
+
+/* ============================================================
+   渲染循环
+   ============================================================ */
+let lastTs = 0;
+
+function loop(ts) {
+  if (!lastTs) lastTs = ts;
+  let dt = (ts - lastTs) / 1000;
+  lastTs = ts;
+  if (dt > 0.06) dt = 0.06;
+
+  state.time += dt;
+
+  drawBackground(state.time);
+  drawMotes(state.time, dt);
+
+  // 主角黑猫
+  if (state.started) {
+    const s  = Math.min(W * 0.62 / 62, H * 0.52 / 92);
+    const cx = W * 0.6;
+    const cy = H * 0.78;
+    drawCat(cx, cy, s, state.emo, state.time);
+  }
+
+  // 场景切换白闪
+  if (state.flash > 0) {
+    ctx.fillStyle = 'rgba(255,255,255,' + (state.flash * 0.6) + ')';
+    ctx.fillRect(0, 0, W, H);
+    state.flash -= dt * 2.2;
+    if (state.flash < 0) state.flash = 0;
+  }
+
+  updateTyping(dt);
+  requestAnimationFrame(loop);
+}
+
+/* ============================================================
+   打字机
+   ============================================================ */
+const TYPE_SPEED = 36;   // 字/秒
+
+function updateTyping(dt) {
+  if (!state.typing) return;
+
+  state.charIdx += dt * TYPE_SPEED;
+  const n = Math.floor(state.charIdx);
+
+  if (n >= state.fullText.length) {
+    state.charIdx = state.fullText.length;
+    state.typing = false;
+    $('dialogueText').textContent = state.fullText;
+    $('nextArrow').classList.add('show');
+  } else {
+    $('dialogueText').textContent = state.fullText.slice(0, n);
+  }
+}
+
+function finishTyping() {
+  state.charIdx = state.fullText.length;
+  state.typing = false;
+  $('dialogueText').textContent = state.fullText;
+  $('nextArrow').classList.add('show');
+}
+
+/* ============================================================
+   显示当前节点
+   ============================================================ */
+function showCurrent() {
+  if (state.index >= script.length) {
+    showEndScreen('low');
+    return;
+  }
+
+  const node = script[state.index];
+
+  /* ---- 结局分支 ---- */
+  if (node.type === 'ending') {
+    let target;
+    if      (state.affection >= 6) target = 'END_HIGH';
+    else if (state.affection >= 3) target = 'END_MID';
+    else                           target = 'END_LOW';
+    goToLabel(target);
+    showCurrent();
+    return;
+  }
+
+  /* ---- 选项 ---- */
+  if (node.type === 'choice') {
+    renderChoices(node);
+    return;
+  }
+
+  /* ---- 结束标记 ---- */
+  if (node.end) {
+    $('nextArrow').classList.remove('show');
+    $('dialogueWrap').classList.remove('show');
+    setTimeout(() => showEndScreen(node.end), 650);
+    return;
+  }
+
+  /* ---- 普通台词 ---- */
+
+  // 章节
+  if (node.ch && node.ch !== state.chapter) {
+    state.chapter = node.ch;
+    $('chapterTag').textContent = node.ch;
+    $('chapterTag').classList.remove('show');
+    void $('chapterTag').offsetWidth;
+    $('chapterTag').classList.add('show');
+  }
+
+  // 场景切换
+  if (node.scene && node.scene !== state.scene) {
+    state.scene = node.scene;
+    state.flash = 1;
+  }
+
+  // 表情
+  if (node.emo) state.emo = node.emo;
+
+  // 名字
+  const sp = node.sp || '旁白';
+  const nameTag = $('nameTag');
+  let displayName = sp;
+  let cls = '';
+
+  if (sp === '你') {
+    displayName = state.playerName;
+    cls = 'player';
+  } else if (sp === '旁白') {
+    cls = 'narrator';
+  }
+  nameTag.textContent = displayName;
+  nameTag.className = cls;
+
+  // 文字
+  $('dialogueWrap').classList.add('show');
+  $('nextArrow').classList.remove('show');
+
+  state.fullText = node.t;
+  state.charIdx  = 0;
+  state.typing   = true;
+  state.waiting  = false;
+  $('dialogueText').textContent = '';
+}
+
+/* ============================================================
+   选项
+   ============================================================ */
+function renderChoices(node) {
+  const box = $('choices');
+  box.innerHTML = '';
+
+  state.waiting = true;
+  $('nextArrow').classList.remove('show');
+  $('clickLayer').classList.add('disabled');
+
+  // 提示语
+  $('dialogueWrap').classList.add('show');
+  const nameTag = $('nameTag');
+  nameTag.textContent = '选 择';
+  nameTag.className = '';
+
+  state.fullText = node.prompt || '……';
+  state.charIdx  = 0;
+  state.typing   = true;
+  $('dialogueText').textContent = '';
+
+  node.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = opt.text;
+    btn.style.animationDelay = (i * 0.1 + 0.05) + 's';
+    btn.addEventListener('pointerdown', ev => ev.stopPropagation());
+    btn.addEventListener('click', ev => {
+      ev.stopPropagation();
+      choose(opt);
+    });
+    box.appendChild(btn);
+  });
+}
+
+function choose(opt) {
+  if (!state.waiting) return;
+  state.waiting = false;
+
+  $('choices').innerHTML = '';
+  $('clickLayer').classList.remove('disabled');
+
+  // 好感度
+  if (opt.aff) {
+    state.affection = Math.min(MAX_AFF, state.affection + opt.aff);
+  }
+
+  goToLabel(opt.goto);
+  showCurrent();
+}
+
+/* ============================================================
+   推进剧情
+   ============================================================ */
+function advance() {
+  if (!state.started) return;
+  if (state.waiting)  return;
+
+  // 打字中 → 立即显示全文
+  if (state.typing) {
+    finishTyping();
+    return;
+  }
+
+  const node = script[state.index];
+  if (!node) { showEndScreen('low'); return; }
+
+  // 跳转
+  if (node.goto) {
+    goToLabel(node.goto);
+    showCurrent();
+    return;
+  }
+
+  // 结束
+  if (node.end) {
+    $('nextArrow').classList.remove('show');
+    $('dialogueWrap').classList.remove('show');
+    setTimeout(() => showEndScreen(node.end), 600);
+    return;
+  }
+
+  state.index++;
+  showCurrent();
+}
+
+/* ============================================================
+   事件绑定
+   ============================================================ */
+$('clickLayer').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  advance();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.code === 'Enter') {
+    const a = document.activeElement;
+    if (a && a.tagName === 'INPUT') return;
+    e.preventDefault();
+    advance();
+  }
+});
+
+/* ============================================================
+   开始 / 结束
+   ============================================================ */
+function startGame(name) {
+  state.started   = true;
+  state.index     = 0;
+  state.affection = 0;
+  state.scene     = 'rain';
+  state.emo       = 'normal';
+  state.flash     = 1;
+  state.chapter   = '第一章 · 雨';
+  state.playerName = name || '你';
+  state.waiting   = false;
+
+  $('chapterTag').textContent = state.chapter;
+  $('chapterTag').classList.add('show');
+
+  $('titleScreen').classList.add('hidden');
+  $('endScreen').classList.add('hidden');
+  $('choices').innerHTML = '';
+  $('clickLayer').classList.remove('disabled');
+
+  showCurrent();
+}
+
+function showEndScreen(rank) {
+  state.started = false;
+
+  $('dialogueWrap').classList.remove('show');
+  $('nextArrow').classList.remove('show');
+  $('chapterTag').classList.remove('show');
+  $('choices').innerHTML = '';
+
+  let title = '', desc = '';
+
+  if (rank === 'high' || state.affection >= 6) {
+    title = '❖ 独占宣言 ❖';
+    desc  = '墩墩把整颗心都交给了你。<br>那个被雨淋透的纸箱，再也不会冷冰冰的了。';
+  } else if (rank === 'mid' || state.affection >= 3) {
+    title = '❖ 慢慢靠近 ❖';
+    desc  = '虽然还差一点点，但已经足够温暖。<br>你们的故事，还会继续写下去。';
+  } else {
+    title = '❖ 雨天的距离 ❖';
+    desc  = '它背对着你，尾巴垂了下去。<br>也许下一次，可以再靠近一点。';
+  }
+
+  $('endTitle').textContent = title;
+  $('endName').textContent  = state.playerName + ' × 墩墩';
+  $('endDesc').innerHTML =
+    '<span class="aff-line">好感度 ' + state.affection + ' / ' + MAX_AFF + '</span>' + desc;
+
+  $('endScreen').classList.remove('hidden');
+}
+
+/* ============================================================
+   按钮
+   ============================================================ */
+$('startBtn').addEventListener('click', () => {
+  const v = $('nameInput').value.trim();
+  startGame(v || '你');
+});
+
+$('nameInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    $('startBtn').click();
+  }
+});
+
+$('restartBtn').addEventListener('click', () => {
+  $('endScreen').classList.add('hidden');
+  startGame(state.playerName);
+});
+
+/* ============================================================
+   启动
+   ============================================================ */
+resize();
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+      </html>
